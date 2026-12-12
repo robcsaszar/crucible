@@ -11,7 +11,7 @@ ASK:
 
 ALWAYS:
 - Don't let the skill's content drift toward assumptions specific to any one codebase; it needs to read as generic audit guidance for any project.
-- Changes to `skills/crucible/scripts/validate-findings.cjs` need a matching update to [`SAFETY.md`](SAFETY.md) in the same change. So does a change to an agent's `tools` line.
+- Changes to `skills/crucible/scripts/validate-findings.cjs` or `skills/crucible/scripts/verify-claims.mjs` need a matching update to [`SAFETY.md`](SAFETY.md) in the same change. So does a change to an agent's `tools` line.
 - The body of each agent file is mirrored in the skill, so the skill still works when installed without the agents: `agents/refuter.md` ↔ `skills/crucible/references/refuter-rules.md`, `agents/verifier.md` ↔ `skills/crucible/references/verifier-rules.md`. Change both in the same commit. This prints nothing when they match:
 
   ```sh

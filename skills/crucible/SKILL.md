@@ -20,7 +20,7 @@ Parallel domain recon → adversarial kill → plan → verify → SPEC → impl
 
 1. Plugin install → agent types `robcsaszar-crucible:refuter` and `robcsaszar-crucible:verifier`
 2. Agent files copied into the project → `refuter` and `verifier` — check that each is the crucible agent: its body opens "You are a refuter." / "You are a verifier."
-3. Neither (the skill was installed alone) → fallback: spawn a general-purpose agent — a read-only one where the harness offers it — and open its prompt with the full text of [`references/refuter-rules.md`](references/refuter-rules.md) or [`references/verifier-rules.md`](references/verifier-rules.md), then the brief. Tell it to use read and search tools only. A fallback agent can Edit and Write, so run the `git status --porcelain -uall` check around every fallback launch; any difference → undo only what that agent changed, discard its output, and rerun it once.
+3. Neither (the skill was installed alone) → fallback: spawn a general-purpose agent — a read-only one where the harness offers it — and open its prompt with the full text of [`references/refuter-rules.md`](references/refuter-rules.md) or [`references/verifier-rules.md`](references/verifier-rules.md), then the brief. Tell it to use read and search tools only — for the verifier, plus the one `node` call its rules name. A fallback agent can Edit and Write, so run the `git status --porcelain -uall` check around every fallback launch; any difference → undo only what that agent changed, discard its output, and rerun it once.
 
 The verdict words, report shapes, and mappings below are the same on all three paths.
 
@@ -89,7 +89,7 @@ Completion criterion: `PLAN.md` written; every confirmed finding appears exactly
 
 ## Phase 4 — Independent Verification
 
-Spawn one `verifier` over the literal claims of every confirmed finding, P3 included — PATH and LINE from `files`, the `quote` as literal text, SCOPE as the component name `root_cause` cites. It returns VERIFIED / CORRECTED / REJECTED / UNSURE per claim. VERIFIED → `verification: "verified"`; CORRECTED → apply the correction, `"corrected"`; REJECTED → replace the entry with `{verdict: "rejected", id, domain, title, reason}`; UNSURE → read its candidates yourself and settle it as one of the three.
+Spawn one `verifier` over the literal claims of every confirmed finding, P3 included — PATH and LINE from `files`, the `quote` as literal text, SCOPE as the component name `root_cause` cites. Write each claim as one line, `<id> <path>:<line> — <text>`, the quote in backticks, and give the brief a `Script: <absolute path>` line: `scripts/verify-claims.mjs`, resolved against this skill's directory. The verifier runs it once for the exact-text checks — it reads local files only and writes nothing — and reads the rest itself; on every install path, when `node` or the script is missing it checks every claim by hand and its last line says `SCRIPT: not run`. It returns VERIFIED / CORRECTED / REJECTED / UNSURE per claim. VERIFIED → `verification: "verified"`; CORRECTED → apply the correction, `"corrected"`; REJECTED → replace the entry with `{verdict: "rejected", id, domain, title, reason}`; UNSURE → read its candidates yourself and settle it as one of the three.
 
 The PATTERN check — does the pattern `fix_approach` describes still appear in the current code — is your own read per P1 + P2 finding: it is interpretation, which the verifier does not do.
 

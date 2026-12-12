@@ -46,13 +46,13 @@ The skill works without the agents: it then spawns a general-purpose agent and g
 ## Agents
 
 - `refuter` — tries to break one claim at a time from primary source. A claim it cannot break is `SURVIVED`, with the strongest remaining objection attached.
-- `verifier` — checks literal claims only: the path exists and the cited line holds the stated text or construct. It never interprets.
+- `verifier` — checks literal claims only: the path exists and the cited line holds the stated text or construct. It never interprets. Quoted text is matched by a small local script (`scripts/verify-claims.mjs`: Node 18+, no dependencies, no network); a claim that only describes a line is read by the agent itself, as is every claim when `node` is not installed.
 
 Both are read-only and useful outside an audit, wherever a claim or a cited location needs an independent check before someone acts on it.
 
 ## Safety
 
-`crucible` ships a findings validator script and two agent definitions. Read [SAFETY.md](SAFETY.md) for what they do.
+`crucible` ships two small scripts — a findings validator and a claim checker — and two agent definitions. Read [SAFETY.md](SAFETY.md) for what they do.
 
 ## License
 
