@@ -12,9 +12,22 @@ Violating the independence boundary collapses the adversarial review into a rubb
 
 ---
 
+## Fallback opener
+
+On the fallback path a general-purpose agent stands in for the `refuter` or the `verifier`. It reads the rules itself, from the file the skill ships, so it works from the same text as the agent definition. The brief gives the file's path and nothing of its content: a summary or paraphrase drops the rules the agent most needs, and the agent cannot tell what is missing. Resolve the path against this skill's directory; `<file>` is `refuter-rules.md` or `verifier-rules.md`:
+
+```text
+Rules: <absolute path of references/<file>>
+Your first step is to Read that file in full. It holds your standing rules, verdicts, and report shape; follow it exactly. Use read and search tools only — for a verifier, plus the one `node` call its rules name.
+```
+
+A report that is not in the shape the rules file sets → the agent did not work from it; discard the report and run the agent once more.
+
+---
+
 ## Adversarial Brief (Phase 2 — `refuter`)
 
-One `refuter` per batch of at most six findings from one domain. Its standing rules, verdicts, and report shape live in the agent definition (`agents/refuter.md` in the crucible repo), mirrored in [`refuter-rules.md`](refuter-rules.md); the brief carries only the claims and the map. On the fallback path (see SKILL.md § Paths and agents) the prompt is the full text of `refuter-rules.md`, then this brief. Replace `[CODEBASE_MAP]` and `[FINDINGS_JSON]`.
+One `refuter` per batch of at most six findings from one domain. Its standing rules, verdicts, and report shape live in the agent definition (`agents/refuter.md` in the crucible repo), mirrored in [`refuter-rules.md`](refuter-rules.md); the brief carries only the claims and the map. On the fallback path (see SKILL.md § Paths and agents) the prompt is the Fallback opener for `refuter-rules.md`, then this brief. Replace `[CODEBASE_MAP]` and `[FINDINGS_JSON]`.
 
 ```text
 Repo: <path>. Disprove each finding below. Each is one claim; attack it alone.
@@ -42,7 +55,7 @@ Findings (claims), one JSON object each, id first:
 
 ## Verification Brief (Phase 4 — `verifier`)
 
-One `verifier` over every confirmed finding's literal claims; its rules and report shape live in the agent definition (`agents/verifier.md` in the crucible repo), mirrored in [`verifier-rules.md`](verifier-rules.md). On the fallback path the prompt is the full text of `verifier-rules.md`, then this brief. Exactly one claim line per finding — the `.1` shape when it has a `quote`, the `.2` shape when it has none, never both:
+One `verifier` over every confirmed finding's literal claims; its rules and report shape live in the agent definition (`agents/verifier.md` in the crucible repo), mirrored in [`verifier-rules.md`](verifier-rules.md). On the fallback path the prompt is the Fallback opener for `verifier-rules.md`, then this brief. Exactly one claim line per finding — the `.1` shape when it has a `quote`, the `.2` shape when it has none, never both:
 
 ```text
 Repo: <path>. Verify these claims:
