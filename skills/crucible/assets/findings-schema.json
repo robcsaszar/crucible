@@ -33,6 +33,10 @@
                 "additionalProperties": false
               }
             },
+            "quote": {
+              "type": "string",
+              "description": "Exact code on files[0].lines[0], copied verbatim — the literal text the Phase 4 verifier checks."
+            },
             "root_cause": {
               "type": "string",
               "description": "Template: '[component] in [file] does not [action], allowing [consequence]'."
@@ -58,7 +62,7 @@
             "verification": {
               "type": "string",
               "enum": ["verified", "corrected", "pending"],
-              "description": "Set by Phase 4 verification agent. P1+P2 must not be 'pending' before SPEC is written."
+              "description": "Set from the Phase 4 verifier's verdicts. No confirmed finding may be 'pending' before SPEC is written."
             }
           },
           "required": [
