@@ -10,7 +10,19 @@ Parallel domain recon → adversarial kill → plan → verify → SPEC → impl
 
 ## File Ownership Rule
 
-**Subagents NEVER write files.** They return results as text. You (the orchestrator) write every artifact. Files are the cross-phase handoff — subagent memory is not.
+**Subagents NEVER write files.** They return results as text. You (the orchestrator) write every artifact. Files are the cross-phase handoff — subagent memory is not. Recon agents are read-only search agents (`Explore` in Claude Code) — no Edit or Write — but Bash can still write, so the rule is checked: snapshot `git status --porcelain -uall` once before the parallel launch and once after all return. Any difference → discard all recon output and rerun the domains one at a time, with the check around each.
+
+## Paths and agents
+
+**Paths.** `scripts/`, `assets/`, and `references/` are relative to this skill's directory — the folder holding this `SKILL.md`, wherever the skill is installed (plugin cache, `.claude/skills/crucible/`, or elsewhere). Resolve script paths against it. `.crucible/` paths are relative to the root of the audited repo.
+
+**Agents.** Phase 2 uses a `refuter` and Phase 4 a `verifier`. Take the first that exists:
+
+1. Plugin install → agent types `robcsaszar-crucible:refuter` and `robcsaszar-crucible:verifier`
+2. Agent files copied into the project → `refuter` and `verifier` — check that each is the crucible agent: its body opens "You are a refuter." / "You are a verifier."
+3. Neither (the skill was installed alone) → fallback: spawn a general-purpose agent — a read-only one where the harness offers it — and open its prompt with the full text of [`references/refuter-rules.md`](references/refuter-rules.md) or [`references/verifier-rules.md`](references/verifier-rules.md), then the brief. Tell it to use read and search tools only. A fallback agent can Edit and Write, so run the `git status --porcelain -uall` check around every fallback launch; any difference → undo only what that agent changed, discard its output, and rerun it once.
+
+The verdict words, report shapes, and mappings below are the same on all three paths.
 
 ## Setup
 
@@ -21,7 +33,7 @@ Parse the invocation for:
 
 Determine output directory: `.crucible/run-<N>/` where N is the next unused integer.
 
-**Prior-run check**: scan `.crucible/` for existing run directories. Read each `findings.json`. Feed their confirmed IDs as a skip list into Phase 1 agents — don't re-discover known fixed issues; weight effort toward gaps.
+**Prior-run check**: scan `.crucible/` for existing run directories. Read each `findings.json`. Feed `id — title — files[0].path` for each prior confirmed finding as a skip list into Phase 1 agents — IDs restart every run, so an ID alone names nothing — don't re-discover known fixed issues; weight effort toward gaps.
 
 Files written this run (all by orchestrator):
 
@@ -37,15 +49,15 @@ Files written this run (all by orchestrator):
 
 MANDATORY READ [`references/recon-phase.md`](references/recon-phase.md) before launching agents.
 
-Launch one **research** agent per declared domain, all in parallel. Feed each: codebase path, domain name, scope hint (if any), prior known IDs to skip.
+Launch one read-only search agent per declared domain (`Explore` in Claude Code; a mid-tier model such as `sonnet` is enough), all in parallel. Feed each: codebase path, domain name, scope hint (if any), the prior-run skip list.
 
-Agents return JSON text. If an agent returns prose instead of a JSON array, re-prompt once with the exact schema shape from `assets/findings-schema.json`. If it fails again, write an empty `recon-<domain>.json` (`[]`) and note the failure in `codebase-map.md`. Continue — one failed domain is recoverable; do not abort the run.
+Agents return a JSON object, `{"checked": [...], "findings": [...]}`. Prose instead → re-prompt once with the exact shape from `references/recon-phase.md`. Fails again → write `recon-<domain>.json` as `[]` and record the domain as **FAILED** in `codebase-map.md`. Continue — one failed domain is recoverable; do not abort the run. A FAILED domain is unaudited, never clean.
 
 Collect valid responses, then:
 
-1. Write `recon-<domain>.json` per agent response
-2. Synthesize `codebase-map.md` — key file paths, domain boundaries, shared modules, conventions
-3. Merge all domain findings into `findings.json`
+1. Write `recon-<domain>.json` per agent response — its `findings` array
+2. Synthesize `codebase-map.md` — key file paths, domain boundaries, shared modules, conventions, each domain's `checked` list, and every FAILED domain
+3. Merge all domain findings into `findings.json`, adding `verdict: "confirmed"` to each — the schema's discriminator
 
 Completion criterion: every domain has a `recon-<domain>.json`, `codebase-map.md` written, `findings.json` written. Do NOT load `references/adversarial-phase.md` until Phase 2.
 
@@ -53,17 +65,17 @@ Completion criterion: every domain has a `recon-<domain>.json`, `codebase-map.md
 
 MANDATORY READ [`references/adversarial-phase.md`](references/adversarial-phase.md) before launching agents.
 
-Launch one **general** agent per finding (batch findings from the same domain). Each agent gets the finding JSON and `codebase-map.md` — NOT the recon agent's reasoning. Independence boundary is the quality gate.
+Spawn one `refuter` per batch of at most six findings from one domain, all in parallel — a batch that size fits one run. Each gets that domain's findings as claims and `codebase-map.md` — NOT the recon agent's reasoning. Independence boundary is the quality gate.
 
-Agents return `CONFIRMED` / `REJECTED` / `DOWNGRADED` with code evidence. Append each verdict to the corresponding entry in `findings.json`. Run `node scripts/validate-findings.cjs findings.json` — fix any schema errors before Phase 3.
+The refuter returns SURVIVED / REJECTED / DOWNGRADED per finding. Write each into `findings.json`: SURVIVED → `adversarial_verdict: "confirmed"`; DOWNGRADED → `"downgraded"` and the new severity; REJECTED → replace the entry with `{verdict: "rejected", id, domain, title, reason}`, its evidence as `reason`. Its ATTACKED, STRONGEST OBJECTION, and COULD NOT EXAMINE lines go into `adversarial_notes`; a refuter that returns no report is spawned again with its batch split in two. Run `node scripts/validate-findings.cjs .crucible/run-<N>/findings.json` — fix any schema errors before Phase 3.
 
 **When the validator itself can't run** — `node` not on PATH, the script or its schema missing, a usage error, or any failure before validation begins (`Failed to load schema`, `Failed to parse JSON`) — this is not a pass. Note `⚠ findings unvalidated — validator unavailable: <reason>` in the findings output and at the top of the SPEC handoff, then continue. A schema *rejection* is the opposite case and always blocks: fix the findings, re-run, do not proceed on a rejection. Both currently exit `1`, so read the error text, not the exit code.
 
-Completion criterion: every finding has an `adversarial_verdict` field. Schema validation passes. Do NOT reload `references/recon-phase.md` from this point forward.
+Completion criterion: every finding has an `adversarial_verdict` field or is rejected. Schema validation passes. Do NOT reload `references/recon-phase.md` from this point forward.
 
 ## Phase 3 — Plan Synthesis
 
-**Zero-findings check**: before synthesizing, count confirmed + downgraded entries in `findings.json`. If zero, write `.crucible/run-<N>/REPORT.md` with the single line "No actionable findings after adversarial review." Stop — do not open a PR.
+**Zero-findings check**: before synthesizing, count confirmed + downgraded entries in `findings.json`. If zero, write `.crucible/run-<N>/REPORT.md` with one line — "No actionable findings after adversarial review." when every domain ran, or "<n> of <m> domains FAILED recon (<names>) — not a clean result." when any did not. Stop — do not open a PR.
 
 Synthesize confirmed + downgraded findings from `findings.json` into `PLAN.md`:
 
@@ -77,13 +89,13 @@ Completion criterion: `PLAN.md` written; every confirmed finding appears exactly
 
 ## Phase 4 — Independent Verification
 
-Launch one **research** agent per P1 + P2 finding, all in parallel. Each agent is told: "You did NOT write this finding. Verify every factual claim against current source code."
+Spawn one `verifier` over the literal claims of every confirmed finding, P3 included — PATH and LINE from `files`, the `quote` as literal text, SCOPE as the component name `root_cause` cites. It returns VERIFIED / CORRECTED / REJECTED / UNSURE per claim. VERIFIED → `verification: "verified"`; CORRECTED → apply the correction, `"corrected"`; REJECTED → replace the entry with `{verdict: "rejected", id, domain, title, reason}`; UNSURE → read its candidates yourself and settle it as one of the three.
 
-Each agent checks: file exists at path, line number matches described code, scope name is correct, pattern described actually appears. Returns `VERIFIED` / `CORRECTED [field: wrong → right]` / `REJECTED [reason]`.
+The PATTERN check — does the pattern `fix_approach` describes still appear in the current code — is your own read per P1 + P2 finding: it is interpretation, which the verifier does not do.
 
 Apply all corrections to `PLAN.md` and `findings.json`. Run schema validation again. `PLAN.md` and `findings.json` must agree — no disagreement between deliverables.
 
-Completion criterion: all P1+P2 findings verified. All corrections applied. Schema passes.
+Completion criterion: every confirmed finding verified or corrected. All corrections applied. Schema passes.
 
 ## Phase 5 — SPEC
 
@@ -92,19 +104,26 @@ Write `SPEC.md` with one section per confirmed finding (P1 → P2 → P3 order):
 - Exact file path + line range (verified)
 - Before code (real source, not pseudocode)
 - After code (concrete fix)
-- Test cases: one sentence per behavior the test must verify
+- Test cases: one sentence per behavior the test must verify, and the defect it catches — it fails on the Before code because <reason>
 
-Run `node scripts/validate-findings.cjs findings.json` final check.
+Run `node scripts/validate-findings.cjs .crucible/run-<N>/findings.json --pre-spec` as the final check.
 
 Completion criterion: every PLAN.md entry has a SPEC section. Validation passes.
 
 ## Phase 6 — Handoff
 
-1. Update flow docs (`docs/flows/`) for any finding that changes a user-facing behaviour
-2. Invoke the `implement` skill with `SPEC.md`
-3. Open a PR — this is the HITL gate; no intermediate approval is requested
+1. `git switch -c fix/crucible-run-<N>` before the first commit; `.crucible/run-<N>/` goes into that first commit, so the PR's links to `PLAN.md` and `SPEC.md` resolve and the next run's prior-run check finds it
+2. Update flow docs (`docs/flows/`) for any finding that changes a user-facing behaviour
+3. Implement `SPEC.md`, one `PLAN.md` group of findings at a time, in fix order. A change of ≤30 lines across 1–2 files → implement it in-session. Anything larger → hand it to one implementation subagent (a `builder`-style agent when the project defines one, else a general-purpose agent) with a brief that stands alone, written to `.crucible/run-<N>/briefs/<id>.md`:
+   - **Task** — `Implement finding <id> from .crucible/run-<N>/SPEC.md § <id>`; there is no ticket to read
+   - **The change** — the SPEC section: file path, line range, Before code, After code
+   - **Tests** — the section's test cases, each with the defect it catches
+   - **Off-limits** — the other groups' files, and everything under `.crucible/`
+   - **Return** — files changed, tests added, commands run with their results; no commit
+4. Gate, then commit, each group before starting the next: read the diff and confirm it stays inside the group's files; confirm each new test fails without the fix and passes with it; run the project's own checks (tests for the touched files, typecheck, lint — whatever the repo defines) and fix what fails. One group at a time, never in parallel: groups share one working tree, so a second agent's half-applied edit would sit inside the first group's gate
+5. Open a PR — this is the HITL gate; no intermediate approval is requested
 
-PR body: link to `PLAN.md`, finding count by severity, link to `SPEC.md`, list of flow docs updated.
+PR body: link to `PLAN.md`, finding count by severity, link to `SPEC.md`, list of flow docs updated, and the run's counts — findings the refuter rejected or downgraded, claims the verifier corrected, domains FAILED.
 
 ## NEVER
 
@@ -118,8 +137,8 @@ PR body: link to `PLAN.md`, finding count by severity, link to `SPEC.md`, list o
 
 - **NEVER proceed past Phase 2 with schema validation failures**
   **Instead:** Fix the failing fields in `findings.json` before synthesizing the plan.
-  **Why:** A PLAN built on malformed findings produces a SPEC with wrong file paths and line numbers that the implement skill cannot use.
+  **Why:** A PLAN built on malformed findings produces a SPEC with wrong file paths and line numbers that the implementation step cannot use.
 
-- **NEVER write `SPEC.md` while any P1/P2 finding has `verification: "pending"`**
-  **Instead:** Run `node scripts/validate-findings.cjs findings.json --pre-spec` and resolve all failures before Phase 5.
-  **Why:** The `--pre-spec` guard exists in the validator script but is invisible unless invoked — an agent that skips this call will SPEC unverified file paths and silently pass wrong line numbers to implement.
+- **NEVER write `SPEC.md` while any confirmed finding has `verification: "pending"`**
+  **Instead:** Run `node scripts/validate-findings.cjs .crucible/run-<N>/findings.json --pre-spec` and resolve all failures before Phase 5.
+  **Why:** The `--pre-spec` guard exists in the validator script but is invisible unless invoked — an agent that skips this call will SPEC unverified file paths and silently pass wrong line numbers to implementation.

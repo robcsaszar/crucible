@@ -2,7 +2,9 @@
 
 ## Research Agent Prompt Template
 
-Inject verbatim into each domain agent. Replace `[DOMAIN]`, `[PATH]`, `[SCOPE_HINT]`, `[SKIP_IDS]`, `[CODEBASE_MAP]`.
+Inject into each domain agent. Replace `[DOMAIN]`, `[PATH]`, `[SCOPE_HINT]`, `[SKIP_LIST]`, `[CODEBASE_MAP]`.
+
+The layer paths in the task paragraph (`src/lib/components/`, `src/routes/api/`, …) are an example from a SvelteKit layout. Replace them with the audited codebase's own directories before sending; drop a layer the codebase does not have.
 
 ```text
 You are a domain specialist auditing the [DOMAIN] user flow.
@@ -16,7 +18,7 @@ Codebase context (read this before touching any file):
 ---
 
 Prior confirmed findings to skip (already known):
-[SKIP_IDS — comma-separated IDs, or "none"]
+[SKIP_LIST — one `id — title — files[0].path` line per finding, or "none"]
 
 Your task: exhaustively audit the [DOMAIN] flow across every layer —
 UI components (src/lib/components/, src/routes/), business logic (src/lib/, src/lib/svelte/),
@@ -29,7 +31,7 @@ Audit angles — apply all of them:
    timer expiry, disconnect mid-action.
 3. COMPONENT TRUST. Does component B assume component A validated? Where is trust implicit?
 4. RECONNECTION. After network drop, does the client silently die or retry?
-   What is the maxReconnectAttempts value? Is there a fatal callback?
+   What happens when the connection closes for good — is the user told, or does the page sit stale?
 5. STATE ORDERING. Can events arrive out of order? Is state set before or after the stream opens?
 6. DEAD CODE / DEPRECATED. Exports marked @deprecated still imported? Duplicated inline patterns?
 7. COPY & TONE. "Please" softeners in validation messages? Exclamation marks in confirmations?
@@ -43,13 +45,17 @@ For each issue, return a finding in this exact JSON shape:
   "title": "short imperative description",
   "severity": "critical|high|medium|low",
   "files": [{"path": "src/...", "lines": [63, 75]}],
+  "quote": "the exact code on files[0].lines[0], copied verbatim",
   "root_cause": "[component] in [file] does not [action], allowing [consequence]",
   "fix_approach": "concrete one-sentence description of the change",
   "test_cases": ["behaviour this test verifies"]
 }
 
-Return a JSON array. Do NOT write any files.
-If you find nothing for your domain, return an empty array.
+Return one JSON object and nothing else:
+{"checked": ["<audit angle> — <where you looked>", ...], "findings": [<finding>, ...]}
+`checked` lists every angle you ran and the files it covered, including the ones that found
+nothing — an empty `findings` with no `checked` reads as an audit that never ran.
+Do NOT write any files.
 ```
 
 ## Quality Bar
@@ -65,6 +71,7 @@ Reject findings that fail any of these before returning them:
 
 Synthesize `codebase-map.md` from all agent responses before Phase 2. Include:
 
+- Per domain: its `checked` list, or **FAILED** when the agent returned no valid object twice
 - Tech stack summary (framework, SSE client, test runner, linter)
 - Key file paths per domain (routes, components, lib modules, tests)
 - Shared modules used across domains (e.g. `src/lib/sse-client.ts`, `src/lib/game-store.ts`)

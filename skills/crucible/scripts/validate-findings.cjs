@@ -8,7 +8,7 @@
  * items, minItems, oneOf.
  *
  * Semantic constraint (not expressible in the schema subset):
- *   P1+P2 confirmed findings must not have verification: "pending" before SPEC phase.
+ *   Confirmed findings must not have verification: "pending" before SPEC phase.
  *   This is checked only when --pre-spec flag is passed.
  *
  * Zero dependencies. Exits 0 on pass, 1 on failure.
@@ -143,10 +143,10 @@ findings.forEach((f, i) => {
 
   const errs = collect(f, itemSchema, `[${i}]`);
 
-  // Semantic layer: P1+P2 confirmed findings must be verified before SPEC
-  if (preSpec && f?.verdict === "confirmed" && ["critical", "high"].includes(f?.severity)) {
+  // Semantic layer: every confirmed finding must be verified before SPEC
+  if (preSpec && f?.verdict === "confirmed") {
     if (!f.verification || f.verification === "pending") {
-      errs.push(`[${i}]: P1/P2 finding "${f.id}" has verification: "pending" — run Phase 4 before writing SPEC`);
+      errs.push(`[${i}]: confirmed finding "${f.id}" has verification: "pending" — run Phase 4 before writing SPEC`);
     }
   }
 
