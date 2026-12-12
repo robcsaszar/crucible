@@ -18,6 +18,7 @@
 //   <id> UNSURE <path>:<line> — candidates <line>, <line> — text on <n> lines
 //   <id> UNSURE <path>:<line> — description; line reads: <the cited line's text>
 //   <id> UNSURE <path>:<line> — <another reason the script could not settle it>
+// The text is literal only when all of it is one backticked span, which may itself hold backticks.
 // A literal claim is settled here; whitespace runs count as one space. A description is never
 // judged: the script confirms the path and the line, and a reader settles the rest.
 //
@@ -52,7 +53,7 @@ function parse(raw) {
   let rest = m[4].trim();
   const sha = rest.match(SHA)?.[1];
   if (sha) rest = rest.replace(SHA, "").trim();
-  const literal = rest.match(/`([^`]+)`/)?.[1];
+  const literal = rest.match(/^`(.+)`$/)?.[1];
   return { id: m[1], path: m[2], line: Number(m[3]), sha, literal };
 }
 
@@ -83,6 +84,7 @@ function verify(claim, root, atCommit) {
   const want = norm(claim.literal);
   if (cited !== undefined && norm(cited).includes(want)) return say("VERIFIED");
   const hits = lines.flatMap((text, i) => (norm(text).includes(want) ? [i + 1] : []));
+  if (hits.length === 0 && want.includes("`")) return say("UNSURE", `— several quoted spans, or a quote that holds a backtick; ${reads}`);
   if (hits.length === 0) return say("REJECTED", `— text not in file; ${reads}`);
   if (hits.length === 1) return say("CORRECTED", `→ ${claim.path}:${hits[0]} — ${clip(lines[hits[0] - 1])}`);
   return say("UNSURE", `— candidates ${hits.join(", ")} — text on ${hits.length} lines`);
