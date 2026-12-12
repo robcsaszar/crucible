@@ -68,7 +68,7 @@ MANDATORY READ [`references/adversarial-phase.md`](references/adversarial-phase.
 
 Spawn one `refuter` per batch of at most six findings from one domain, all in parallel — a batch that size fits one run. Each gets that domain's findings as claims and `codebase-map.md` — NOT the recon agent's reasoning. Independence boundary is the quality gate.
 
-The refuter returns SURVIVED / REJECTED / DOWNGRADED per finding. Write each into `findings.json`: SURVIVED → `adversarial_verdict: "confirmed"`; DOWNGRADED → `"downgraded"` and the new severity; REJECTED → replace the entry with `{verdict: "rejected", id, domain, title, reason}`, its evidence as `reason`. Its ATTACKED, STRONGEST OBJECTION, and COULD NOT EXAMINE lines go into `adversarial_notes`; a refuter that returns no report is spawned again with its batch split in two. Run `node scripts/validate-findings.cjs .crucible/run-<N>/findings.json` — fix any schema errors before Phase 3.
+The refuter returns SURVIVED / REJECTED / DOWNGRADED per finding. Write each into `findings.json`: SURVIVED → `adversarial_verdict: "confirmed"`; DOWNGRADED → `"downgraded"` and the new severity; REJECTED → replace the entry with `{verdict: "rejected", id, domain, title, reason}`, its evidence as `reason`. Its ATTACKED, STRONGEST OBJECTION, and COULD NOT EXAMINE lines go into `adversarial_notes`. You never override a verdict: with new evidence, send the finding back once; without it, the verdict stands and your disagreement is recorded (`references/adversarial-phase.md` § Disagreeing with a Verdict). A refuter that returns no report is spawned again with its batch split in two. Run `node scripts/validate-findings.cjs .crucible/run-<N>/findings.json` — fix any schema errors before Phase 3.
 
 **When the validator itself can't run** — `node` not on PATH, the script or its schema missing, a usage error, or any failure before validation begins (`Failed to load schema`, `Failed to parse JSON`) — this is not a pass. Note `⚠ findings unvalidated — validator unavailable: <reason>` in the findings output and at the top of the SPEC handoff, then continue. A schema *rejection* is the opposite case and always blocks: fix the findings, re-run, do not proceed on a rejection. Both currently exit `1`, so read the error text, not the exit code.
 
@@ -124,7 +124,7 @@ Completion criterion: every PLAN.md entry has a SPEC section. Validation passes.
 4. Gate, then commit, each group before starting the next: read the diff and confirm it stays inside the group's files; confirm each new test fails without the fix and passes with it; run the project's own checks (tests for the touched files, typecheck, lint — whatever the repo defines) and fix what fails. One group at a time, never in parallel: groups share one working tree, so a second agent's half-applied edit would sit inside the first group's gate
 5. Open a PR — this is the HITL gate; no intermediate approval is requested
 
-PR body: link to `PLAN.md`, finding count by severity, link to `SPEC.md`, list of flow docs updated, and the run's counts — duplicates merged, findings the refuter rejected or downgraded, claims the verifier corrected, domains FAILED.
+PR body: link to `PLAN.md`, finding count by severity, link to `SPEC.md`, list of flow docs updated, and the run's counts — duplicates merged, findings the refuter rejected or downgraded, claims the verifier corrected, domains FAILED — and each refuter verdict you disagreed with.
 
 ## NEVER
 
