@@ -42,7 +42,7 @@ Findings (claims), one JSON object each, id first:
 
 ## Verification Brief (Phase 4 — `verifier`)
 
-One `verifier` over every confirmed finding's literal claims; its rules and report shape live in the agent definition (`agents/verifier.md` in the crucible repo), mirrored in [`verifier-rules.md`](verifier-rules.md). On the fallback path the prompt is the full text of `verifier-rules.md`, then this brief. One line per claim, ids as `<finding id>.<n>`:
+One `verifier` over every confirmed finding's literal claims; its rules and report shape live in the agent definition (`agents/verifier.md` in the crucible repo), mirrored in [`verifier-rules.md`](verifier-rules.md). On the fallback path the prompt is the full text of `verifier-rules.md`, then this brief. Exactly one claim line per finding — the `.1` shape when it has a `quote`, the `.2` shape when it has none, never both:
 
 ```text
 Repo: <path>. Verify these claims:
@@ -51,7 +51,9 @@ Repo: <path>. Verify these claims:
 <id>.2 <files[0].path>:<files[0].lines[0]> — the <component named in root_cause>
 ```
 
-A finding without a `quote` gets claim `.2` only. Map each verdict back to its finding: VERIFIED → `verification: "verified"`; CORRECTED → apply the new line to `files`, `"corrected"`; REJECTED → entry replaced by `{verdict: "rejected", id, domain, title, reason}`; UNSURE → read the candidates yourself and settle it.
+A finding with a `quote` gets claim `.1` and nothing else: the quote is the defect's own line, and the quote alone locates it. A component claim beside it would point at the line where the component is declared, and a CORRECTED on that claim would move the finding off its defect line. Only a finding without a `quote` gets claim `.2`.
+
+Map each verdict back to its finding: VERIFIED → `verification: "verified"`; CORRECTED → shift `files[0].lines` so it starts at the new line, keep the `quote`, `"corrected"`; REJECTED → entry replaced by `{verdict: "rejected", id, domain, title, reason}`; UNSURE → read the candidates yourself and settle it as one of the three.
 
 The PATTERN check — does the pattern `fix_approach` describes still appear in the current code — is the orchestrator's own read, not the verifier's: deciding whether code matches a described pattern is interpretation.
 

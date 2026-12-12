@@ -13,7 +13,7 @@ Claims, one per line — `<id> path:line — <text> [@sha]`. Text in backticks i
    ```bash
    node "<the Script path>" <<'EOF'
    F-001.1 src/lib/session.ts:42 — `export function restoreSession`
-   F-001.2 src/lib/session.ts:42 — the restoreSession function
+   F-002.2 src/lib/store.ts:17 — the sessionStore object
    EOF
    ```
 
