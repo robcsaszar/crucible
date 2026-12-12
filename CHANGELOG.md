@@ -12,6 +12,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 - Findings carry an optional `quote` field: the code on the first cited line, copied verbatim. Phase 4 checks it as literal text.
 - Recon agents return `{"checked": [...], "findings": [...]}`. `checked` lists every audit angle run and the files it covered, so an empty result can be told apart from an audit that never ran.
 - A domain whose recon agent fails twice is recorded as **FAILED** in `codebase-map.md`. The zero-findings report names FAILED domains instead of reading as a clean result, and the PR body counts them.
+- Duplicate findings are merged before Phase 2. Two findings are candidates when they cite the same path and line or carry the same `quote`, and duplicates when one fix closes both. The highest severity is kept, then the one with a `quote`, then the first listed; it takes the others' `files` and `test_cases`, and each other one is recorded as `rejected` with `reason: "duplicate of <id> — <path>:<line>"`. The PR body counts duplicates merged.
 - SKILL.md states how script paths resolve: relative to the skill's own directory, wherever it is installed.
 
 ### Changed

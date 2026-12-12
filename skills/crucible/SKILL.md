@@ -58,6 +58,7 @@ Collect valid responses, then:
 1. Write `recon-<domain>.json` per agent response — its `findings` array
 2. Synthesize `codebase-map.md` — key file paths, domain boundaries, shared modules, conventions, each domain's `checked` list, and every FAILED domain
 3. Merge all domain findings into `findings.json`, adding `verdict: "confirmed"` to each — the schema's discriminator
+4. Merge duplicates by `references/recon-phase.md` § Duplicate findings — one defect two domains reported is one finding
 
 Completion criterion: every domain has a `recon-<domain>.json`, `codebase-map.md` written, `findings.json` written. Do NOT load `references/adversarial-phase.md` until Phase 2.
 
@@ -123,7 +124,7 @@ Completion criterion: every PLAN.md entry has a SPEC section. Validation passes.
 4. Gate, then commit, each group before starting the next: read the diff and confirm it stays inside the group's files; confirm each new test fails without the fix and passes with it; run the project's own checks (tests for the touched files, typecheck, lint — whatever the repo defines) and fix what fails. One group at a time, never in parallel: groups share one working tree, so a second agent's half-applied edit would sit inside the first group's gate
 5. Open a PR — this is the HITL gate; no intermediate approval is requested
 
-PR body: link to `PLAN.md`, finding count by severity, link to `SPEC.md`, list of flow docs updated, and the run's counts — findings the refuter rejected or downgraded, claims the verifier corrected, domains FAILED.
+PR body: link to `PLAN.md`, finding count by severity, link to `SPEC.md`, list of flow docs updated, and the run's counts — duplicates merged, findings the refuter rejected or downgraded, claims the verifier corrected, domains FAILED.
 
 ## NEVER
 
