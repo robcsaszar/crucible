@@ -2,11 +2,33 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows [SemVer](https://semver.org/).
 
+## [0.7.0] - 2026-12-12
+
+### Added
+
+- Two agents ship with the repo: `agents/refuter.md` and `agents/verifier.md`. A marketplace install registers them as `robcsaszar-crucible:refuter` and `robcsaszar-crucible:verifier`. Their rules are mirrored in `references/refuter-rules.md` and `references/verifier-rules.md`, so a skill installed without the agents (`npx skills add`) spawns a general-purpose agent with the same rules.
+- Findings carry an optional `quote` field: the code on the first cited line, copied verbatim. Phase 4 checks it as literal text.
+- Recon agents return `{"checked": [...], "findings": [...]}`. `checked` lists every audit angle run and the files it covered, so an empty result can be told apart from an audit that never ran.
+- A domain whose recon agent fails twice is recorded as **FAILED** in `codebase-map.md`. The zero-findings report names FAILED domains instead of reading as a clean result, and the PR body counts them.
+- SKILL.md states how script paths resolve: relative to the skill's own directory, wherever it is installed.
+
+### Changed
+
+- `validate-findings.cjs --pre-spec` now fails on every confirmed finding with `verification` missing or `"pending"`, at any severity. It checked only `critical` and `high` before. A `findings.json` with unverified medium or low findings that passed 0.6.x now fails.
+- Phase 2 uses a `refuter` per batch of at most six findings from one domain, in place of one general agent per finding. Verdicts are SURVIVED / REJECTED / DOWNGRADED; what the refuter attacked, its strongest remaining objection, and what it could not examine are kept in `adversarial_notes`.
+- Phase 4 uses one `verifier` over the path, line, quote, and component name of every confirmed finding, P3 included, in place of one research agent per P1/P2 finding. The check that `fix_approach` still matches current code stays with the orchestrator.
+- Recon agents are read-only search agents (`Explore` in Claude Code). The no-write rule is checked by comparing `git status --porcelain -uall` before and after the launch.
+- The prior-run skip list carries `id — title — files[0].path` per finding. IDs restart every run, so an ID alone identified nothing.
+- Phase 6 no longer invokes an `implement` skill. It creates a `fix/crucible-run-<N>` branch, commits the run folder first, implements one group of findings at a time — in-session or through one briefed subagent — and gates and commits each group before the next. The PR body adds counts of refuter rejections and downgrades, verifier corrections, and FAILED domains.
+- SPEC test cases name the defect each one catches: why the test fails on the Before code.
+- The recon prompt's layer paths are marked as an example to replace with the audited codebase's directories, and its reconnection angle asks what the user sees when the connection closes for good.
+
 ## [0.6.1] - 2026-09-22
 
 ### Fixed
 
 - `references/recon-phase.md`: the recon prompt pointed at `src/components/` for UI components. Corrected to `src/lib/components/`, matching the SvelteKit convention the rest of the prompt already assumes.
+
 ## [0.6.0] - 2026-08-14
 
 ### Changed
@@ -20,6 +42,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 - Initial release: crucible skill.
 
+[0.7.0]: https://github.com/robcsaszar/crucible/releases/tag/v0.7.0
 [0.6.1]: https://github.com/robcsaszar/crucible/releases/tag/v0.6.1
 [0.6.0]: https://github.com/robcsaszar/crucible/releases/tag/v0.6.0
 [0.5.0]: https://github.com/robcsaszar/crucible/releases/tag/v0.5.0

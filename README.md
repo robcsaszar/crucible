@@ -27,15 +27,32 @@ npx skills add robcsaszar/crucible
 
 ### Manually
 
-Copy the `skills/` directory into your project's `.claude/skills/`.
+Copy the `skills/` directory into your project's `.claude/skills/`, and the two files in `agents/` into `.claude/agents/`.
+
+### What each route installs
+
+| Route | Skill | `refuter` and `verifier` agents |
+|-------|-------|------|
+| Marketplace | yes | yes, as `robcsaszar-crucible:refuter` and `robcsaszar-crucible:verifier` |
+| Manually | yes | yes, if you copy `agents/` |
+| `npx skills` | yes | no |
+
+The skill works without the agents: it then spawns a general-purpose agent and gives it the same rules, which ship inside the skill (`references/refuter-rules.md`, `references/verifier-rules.md`). With the agents installed, each runs on the model and tool list its definition pins.
 
 ## Skill
 
-`crucible` runs a structured, multi-phase audit of a codebase: parallel recon agents investigate the domains you name, an independent adversarial pass confirms, downgrades, or rejects each finding, a prioritized plan is synthesized, P1/P2 findings get an independent verification pass against current source, and the result is written out as a `SPEC.md` ready to hand to an implementation step. Use it when auditing a user flow, investigating cross-domain issues, or running a structured fix cycle.
+`crucible` runs a structured, multi-phase audit of a codebase: parallel recon agents investigate the domains you name, a `refuter` tries to disprove each finding and returns it as survived, downgraded, or rejected, a prioritized plan is synthesized, a `verifier` checks the cited path, line, and quoted code of every remaining finding against current source, and the result is written out as a `SPEC.md` that the skill then implements on a branch and opens as a pull request. A domain whose recon fails is recorded as failed and never reported as clean. Use it when auditing a user flow, investigating cross-domain issues, or running a structured fix cycle.
+
+## Agents
+
+- `refuter` — tries to break one claim at a time from primary source. A claim it cannot break is `SURVIVED`, with the strongest remaining objection attached.
+- `verifier` — checks literal claims only: the path exists and the cited line holds the stated text or construct. It never interprets.
+
+Both are read-only and useful outside an audit, wherever a claim or a cited location needs an independent check before someone acts on it.
 
 ## Safety
 
-`crucible` ships a findings validator script. Read [SAFETY.md](SAFETY.md) for what it does.
+`crucible` ships a findings validator script and two agent definitions. Read [SAFETY.md](SAFETY.md) for what they do.
 
 ## License
 
