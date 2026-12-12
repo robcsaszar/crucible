@@ -13,6 +13,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 - Recon agents return `{"checked": [...], "findings": [...]}`. `checked` lists every audit angle run and the files it covered, so an empty result can be told apart from an audit that never ran.
 - A domain whose recon agent fails twice is recorded as **FAILED** in `codebase-map.md`. The zero-findings report names FAILED domains instead of reading as a clean result, and the PR body counts them.
 - Duplicate findings are merged before Phase 2. Two findings are candidates when they cite the same path and line or carry the same `quote`, and duplicates when one fix closes both. The highest severity is kept, then the one with a `quote`, then the first listed; it takes the others' `files` and `test_cases`, and each other one is recorded as `rejected` with `reason: "duplicate of <id> — <path>:<line>"`. The PR body counts duplicates merged.
+- The orchestrator does not override a refuter verdict. With new evidence — a `path:line`, a commit, or command output the refuter did not see — it sends the finding back once to a fresh refuter, and that verdict is final. Without new evidence the verdict stands. A disagreement that remains is appended to `adversarial_notes` (or `reason`) as `ORCHESTRATOR DISAGREES:` and listed in the PR body or `REPORT.md`.
 - SKILL.md states how script paths resolve: relative to the skill's own directory, wherever it is installed.
 
 ### Changed

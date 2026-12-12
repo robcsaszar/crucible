@@ -51,6 +51,15 @@ Findings (claims), one JSON object each, id first:
 
 `adversarial_notes` takes the refuter's ATTACKED, STRONGEST OBJECTION, and COULD NOT EXAMINE lines — a SURVIVED finding is stored as `confirmed`, so the objection it survived must travel with it. After all verdicts are written, run the schema validator. Rejected findings must still appear in findings.json (with `verdict: "rejected"`) — the record of what was disproved is part of the audit trail.
 
+## Disagreeing with a Verdict
+
+The verdict is the refuter's, and you do not override it in either direction: you do not keep a finding it REJECTED, drop one that SURVIVED, or change the severity of a DOWNGRADED one.
+
+- **You hold new evidence** — a `path:line`, a commit, or command output that the refuter's ATTACKED and COULD NOT EXAMINE lines show it did not see → send that finding back once, to a fresh refuter, with the same brief plus one line, `Evidence: <path:line | commit | command → output>`. The evidence, not your argument for it. Its verdict replaces the first and is final; the finding does not go back a second time.
+- **You hold no new evidence** → the verdict stands.
+
+When you still disagree with the verdict that stands, record it: append `ORCHESTRATOR DISAGREES: <why, with the evidence>` to `adversarial_notes`, or to `reason` on a rejected entry, and list the finding in the PR body — or in `REPORT.md` when the run stops at zero findings.
+
 ---
 
 ## Verification Brief (Phase 4 — `verifier`)
