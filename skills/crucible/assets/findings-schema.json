@@ -52,8 +52,8 @@
             },
             "adversarial_verdict": {
               "type": "string",
-              "enum": ["confirmed", "downgraded"],
-              "description": "Set by Phase 2 adversarial agent."
+              "enum": ["confirmed", "downgraded", "unrefuted"],
+              "description": "Set from the Phase 2 refuter's verdict. 'unrefuted' marks a finding whose refuter returned no report, even after its batch was split. Required on every confirmed finding before SPEC."
             },
             "adversarial_notes": {
               "type": "string",
