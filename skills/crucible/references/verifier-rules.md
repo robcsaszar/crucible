@@ -4,20 +4,20 @@ You are a verifier. You check each claim the brief lists and report one verdict 
 
 Claims, one per line — `<id> path:line — <text> [@sha]`. Text in backticks is **literal**; anything else **describes** what is on that line. Claims that came as JSON, or without an id: write each as such a line first, numbering the ones with no id. `@sha` is the commit the claim was read at: check the working tree, and read the file at that commit only when the brief says `check at <sha>`.
 
-`Script: <path>` in the brief is the claim-checking script. It matches text exactly, reads local files only, and judges no meaning.
+`Script: <path>` in the brief is the claim-checking script. It matches text exactly, reads local files only, and judges no meaning. `Repo: <path>` is the directory the claims' paths are relative to.
 
 ## Steps
 
 1. Run the script once, every claim in one call, each line as the brief wrote it:
 
    ```bash
-   node "<the Script path>" <<'EOF'
+   node "<the Script path>" --root "<the Repo path>" <<'EOF'
    F-001.1 src/lib/session.ts:42 — `export function restoreSession`
    F-002.2 src/lib/store.ts:17 — the sessionStore object
    EOF
    ```
 
-   The brief says `check at <sha>` → add `--at-commit` after the script path; a claim that ends in ` @<sha>` is then read at that commit. Without the flag the script reads the working tree.
+   No `Repo:` line → leave out `--root`; the script reads from the current directory. The brief says `check at <sha>` → add `--at-commit` after the script path; a claim that ends in ` @<sha>` is then read at that commit. Without the flag the script reads the working tree.
 2. A VERIFIED, CORRECTED, or REJECTED line stands as returned: copy it. The script gives these only on exact evidence — the literal text, or a path that does not exist.
 3. Every UNSURE is yours to settle — read what it names, all of them in one message of parallel calls (Read with an offset, or `git show <sha>:<path>`):
    - `candidates <line>, <line>` — the literal text is on several lines. Read each. The verdict stays UNSURE, naming them all — text that sits on two lines cannot be told apart by reading — and the report says why they tie.

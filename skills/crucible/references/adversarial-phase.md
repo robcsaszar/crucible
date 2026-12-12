@@ -47,9 +47,14 @@ Findings (claims), one JSON object each, id first:
 |---------|--------|
 | SURVIVED | `adversarial_verdict: "confirmed"` |
 | DOWNGRADED to `<severity>` | `adversarial_verdict: "downgraded"`, `severity` updated |
+| no report, after the batch was split and rerun | `adversarial_verdict: "unrefuted"`, the reason in `adversarial_notes`; `--pre-spec` accepts it, and `PLAN.md`, `SPEC.md`, and the PR body flag it `⚠ unrefuted` |
 | REJECTED | entry replaced by `{verdict: "rejected", id, domain, title, reason}`, `reason` = its evidence |
 
 `adversarial_notes` takes the refuter's ATTACKED, STRONGEST OBJECTION, and COULD NOT EXAMINE lines — a SURVIVED finding is stored as `confirmed`, so the objection it survived must travel with it. After all verdicts are written, run the schema validator. Rejected findings must still appear in findings.json (with `verdict: "rejected"`) — the record of what was disproved is part of the audit trail.
+
+## When the Validator Cannot Run
+
+`node` not on PATH, the script or its schema missing, a usage error, or any failure before validation begins (`Failed to load schema`, `Failed to parse JSON`) — this is not a pass. Note `⚠ findings unvalidated — validator unavailable: <reason>` in the findings output and at the top of the SPEC handoff, then continue. A schema *rejection* is the opposite case and always blocks: fix the findings, re-run, do not proceed on a rejection. Both exit `1`, so read the error text, not the exit code.
 
 ## Disagreeing with a Verdict
 
@@ -67,13 +72,18 @@ When you still disagree with the verdict that stands, record it: append `ORCHEST
 One `verifier` over every confirmed finding's literal claims; its rules and report shape live in the agent definition (`agents/verifier.md` in the crucible repo), mirrored in [`verifier-rules.md`](verifier-rules.md). On the fallback path the prompt is the Fallback opener for `verifier-rules.md`, then this brief. Exactly one claim line per finding — the `.1` shape when it has a `quote`, the `.2` shape when it has none, never both:
 
 ```text
-Repo: <path>. Verify these claims:
+Repo: <absolute path of the audited repo>
+Script: <absolute path of scripts/verify-claims.mjs, resolved against this skill's directory>
+
+Verify these claims:
 
 <id>.1 <files[0].path>:<files[0].lines[0]> — `<quote>`
 <id>.2 <files[0].path>:<files[0].lines[0]> — the <component named in root_cause>
 ```
 
 A finding with a `quote` gets claim `.1` and nothing else: the quote is the defect's own line, and the quote alone locates it. A component claim beside it would point at the line where the component is declared, and a CORRECTED on that claim would move the finding off its defect line. Only a finding without a `quote` gets claim `.2`.
+
+The verifier passes the `Repo:` path to the script as `--root`, so the claims' relative paths resolve against the audited repo wherever the verifier runs.
 
 Map each verdict back to its finding: VERIFIED → `verification: "verified"`; CORRECTED → shift `files[0].lines` so it starts at the new line, keep the `quote`, `"corrected"`; REJECTED → entry replaced by `{verdict: "rejected", id, domain, title, reason}`; UNSURE → read the candidates yourself and settle it as one of the three.
 

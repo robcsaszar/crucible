@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 /**
  * Validates findings.json against findings-schema.json.
- * Usage: node validate-findings.cjs <path-to-findings.json>
+ * Usage: node validate-findings.cjs <path-to-findings.json> [--pre-spec]
  *
  * Reads the schema at runtime — findings-schema.json is the single source of truth.
  * Interprets: type, properties, required, additionalProperties:false, enum, const,
  * items, minItems, oneOf.
  *
- * Semantic constraint (not expressible in the schema subset):
- *   Confirmed findings must not have verification: "pending" before SPEC phase.
- *   This is checked only when --pre-spec flag is passed.
+ * Semantic constraints (not expressible in the schema subset), checked only with --pre-spec:
+ *   Every confirmed finding has a verification other than "pending".
+ *   Every confirmed finding has an adversarial_verdict; "unrefuted" marks one no refuter judged.
  *
  * Zero dependencies. Exits 0 on pass, 1 on failure.
  */
@@ -143,8 +143,11 @@ findings.forEach((f, i) => {
 
   const errs = collect(f, itemSchema, `[${i}]`);
 
-  // Semantic layer: every confirmed finding must be verified before SPEC
+  // Semantic layer: every confirmed finding must be refuted and verified before SPEC
   if (preSpec && f?.verdict === "confirmed") {
+    if (!f.adversarial_verdict) {
+      errs.push(`[${i}]: confirmed finding "${f.id}" has no adversarial_verdict — run Phase 2, or set "unrefuted" when no refuter returned a report`);
+    }
     if (!f.verification || f.verification === "pending") {
       errs.push(`[${i}]: confirmed finding "${f.id}" has verification: "pending" — run Phase 4 before writing SPEC`);
     }

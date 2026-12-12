@@ -10,7 +10,7 @@ Parallel domain recon → adversarial kill → plan → verify → SPEC → impl
 
 ## File Ownership Rule
 
-**Subagents NEVER write files.** They return results as text. You (the orchestrator) write every artifact. Files are the cross-phase handoff — subagent memory is not. Recon agents are read-only search agents (`Explore` in Claude Code) — no Edit or Write — but Bash can still write, so the rule is checked: snapshot `git status --porcelain -uall` once before the parallel launch and once after all return. Any difference → discard all recon output and rerun the domains one at a time, with the check around each.
+**Subagents NEVER write files.** They return results as text. You (the orchestrator) write every artifact. Files are the cross-phase handoff — subagent memory is not. Recon agents are read-only search agents (`Explore` in Claude Code), but Bash can still write, so the rule is checked. Before the parallel launch, save the output of `git status --porcelain -uall` with your file-write tool to `.crucible/run-<N>/git-status-before.txt`, replacing the last snapshot; after all return, run it again and compare against that file. A difference in any file you did not write yourself → discard all recon output and rerun the domains one at a time, with the check around each.
 
 ## Paths and agents
 
@@ -20,7 +20,7 @@ Parallel domain recon → adversarial kill → plan → verify → SPEC → impl
 
 1. Plugin install → agent types `robcsaszar-crucible:refuter` and `robcsaszar-crucible:verifier`
 2. Agent files copied into the project → `refuter` and `verifier` — check that each is the crucible agent: its body opens "You are a refuter." / "You are a verifier."
-3. Neither (the skill was installed alone) → fallback: spawn a general-purpose agent — a read-only one where the harness offers it — whose prompt opens with the Fallback opener in [`references/adversarial-phase.md`](references/adversarial-phase.md), then the brief. The opener gives the absolute path of [`references/refuter-rules.md`](references/refuter-rules.md) or [`references/verifier-rules.md`](references/verifier-rules.md), and the agent Reads that file in full as its first step. Give the path, never a summary or paraphrase of the rules. A fallback agent can Edit and Write, so run the `git status --porcelain -uall` check around every fallback launch; any difference → undo only what that agent changed, discard its output, and rerun it once.
+3. Neither (the skill was installed alone) → fallback: spawn a general-purpose agent — a read-only one where the harness offers it — whose prompt opens with the Fallback opener in [`references/adversarial-phase.md`](references/adversarial-phase.md), then the brief. The opener gives the absolute path of [`references/refuter-rules.md`](references/refuter-rules.md) or [`references/verifier-rules.md`](references/verifier-rules.md), and the agent Reads that file in full as its first step. Give the path, never a summary or paraphrase of the rules. A fallback agent can Edit and Write, so run the same snapshot check around every fallback launch; any difference → undo only what that agent changed, discard its output, and rerun it once.
 
 The verdict words, report shapes, and mappings below are the same on all three paths.
 
@@ -39,6 +39,7 @@ Files written this run (all by orchestrator):
 
 | File | Phase | Role |
 |------|-------|------|
+| `git-status-before.txt` | 1, 2, 4 | `git status --porcelain -uall` before the latest subagent launch |
 | `codebase-map.md` | 1 | Context injected verbatim into all downstream agents |
 | `recon-<domain>.json` | 1 | Per-domain raw findings |
 | `findings.json` | 1→2→4 | Merged findings; verdicts appended each phase |
@@ -68,9 +69,9 @@ MANDATORY READ [`references/adversarial-phase.md`](references/adversarial-phase.
 
 Spawn one `refuter` per batch of at most six findings from one domain, all in parallel — a batch that size fits one run. Each gets that domain's findings as claims and `codebase-map.md` — NOT the recon agent's reasoning. Independence boundary is the quality gate.
 
-The refuter returns SURVIVED / REJECTED / DOWNGRADED per finding. Write each into `findings.json`: SURVIVED → `adversarial_verdict: "confirmed"`; DOWNGRADED → `"downgraded"` and the new severity; REJECTED → replace the entry with `{verdict: "rejected", id, domain, title, reason}`, its evidence as `reason`. Its ATTACKED, STRONGEST OBJECTION, and COULD NOT EXAMINE lines go into `adversarial_notes`. You never override a verdict: with new evidence, send the finding back once; without it, the verdict stands and your disagreement is recorded (`references/adversarial-phase.md` § Disagreeing with a Verdict). A refuter that returns no report is spawned again with its batch split in two. Run `node scripts/validate-findings.cjs .crucible/run-<N>/findings.json` — fix any schema errors before Phase 3.
+The refuter returns SURVIVED / REJECTED / DOWNGRADED per finding. Write each into `findings.json` by that file's Verdict Mapping, with its ATTACKED, STRONGEST OBJECTION, and COULD NOT EXAMINE lines in `adversarial_notes`. A refuter that returns no report is spawned again with its batch split in two; no report again → `adversarial_verdict: "unrefuted"`. You never override a verdict: with new evidence, send the finding back once; without it, the verdict stands and your disagreement is recorded (§ Disagreeing with a Verdict). Run `node scripts/validate-findings.cjs .crucible/run-<N>/findings.json` — fix any schema errors before Phase 3.
 
-**When the validator itself can't run** — `node` not on PATH, the script or its schema missing, a usage error, or any failure before validation begins (`Failed to load schema`, `Failed to parse JSON`) — this is not a pass. Note `⚠ findings unvalidated — validator unavailable: <reason>` in the findings output and at the top of the SPEC handoff, then continue. A schema *rejection* is the opposite case and always blocks: fix the findings, re-run, do not proceed on a rejection. Both currently exit `1`, so read the error text, not the exit code.
+A validator that cannot run is not a pass, and a schema rejection always blocks — tell them apart by `references/adversarial-phase.md` § When the Validator Cannot Run.
 
 Completion criterion: every finding has an `adversarial_verdict` field or is rejected. Schema validation passes. Do NOT reload `references/recon-phase.md` from this point forward.
 
@@ -90,7 +91,7 @@ Completion criterion: `PLAN.md` written; every confirmed finding appears exactly
 
 ## Phase 4 — Independent Verification
 
-Spawn one `verifier` with the Verification Brief in [`references/adversarial-phase.md`](references/adversarial-phase.md): one claim per confirmed finding, P3 included, at `files[0]`. A finding with a `quote` gets that quote as its only claim — the quote alone locates it. Only a finding without a `quote` gets a description claim naming the component `root_cause` cites. The brief carries a `Script: <absolute path>` line: `scripts/verify-claims.mjs`, resolved against this skill's directory. The verifier runs it once for the exact-text checks — it reads local files only and writes nothing — and reads the rest itself; when `node` or the script is missing it checks every claim by hand and its last line says `SCRIPT: not run`. Map its VERIFIED / CORRECTED / REJECTED / UNSURE verdicts as that file says.
+Spawn one `verifier` with the Verification Brief in [`references/adversarial-phase.md`](references/adversarial-phase.md): one claim per confirmed finding, P3 included — its `quote` when it has one, which alone locates it; a claim naming the component `root_cause` cites only when it has none. The brief's `Repo:` and `Script:` lines give the audited repo and `scripts/verify-claims.mjs`, both as absolute paths. The verifier runs the script once with `--root <Repo>` for the exact-text checks — it reads local files only and writes nothing — and reads the rest itself; when `node` or the script is missing it checks every claim by hand and its last line says `SCRIPT: not run`. Map its VERIFIED / CORRECTED / REJECTED / UNSURE verdicts as that file says.
 
 The PATTERN check — does the pattern `fix_approach` describes still appear in the current code — is your own read per P1 + P2 finding: it is interpretation, which the verifier does not do.
 
@@ -115,16 +116,11 @@ Completion criterion: every PLAN.md entry has a SPEC section. Validation passes.
 
 1. `git switch -c fix/crucible-run-<N>` before the first commit; `.crucible/run-<N>/` goes into that first commit, so the PR's links to `PLAN.md` and `SPEC.md` resolve and the next run's prior-run check finds it
 2. Update flow docs (`docs/flows/`) for any finding that changes a user-facing behaviour
-3. Implement `SPEC.md`, one `PLAN.md` group of findings at a time, in fix order. A change of ≤30 lines across 1–2 files → implement it in-session. Anything larger → hand it to one implementation subagent (a `builder`-style agent when the project defines one, else a general-purpose agent) with a brief that stands alone, written to `.crucible/run-<N>/briefs/<id>.md`:
-   - **Task** — `Implement finding <id> from .crucible/run-<N>/SPEC.md § <id>`; there is no ticket to read
-   - **The change** — the SPEC section: file path, line range, Before code, After code
-   - **Tests** — the section's test cases, each with the defect it catches
-   - **Off-limits** — the other groups' files, and everything under `.crucible/`
-   - **Return** — files changed, tests added, commands run with their results; no commit
+3. Implement `SPEC.md`, one `PLAN.md` group of findings at a time, in fix order. A change of ≤30 lines across 1–2 files → implement it in-session. Anything larger → hand it to one implementation subagent (a `builder`-style agent when the project defines one, else a general-purpose agent) with the Implementation Brief in [`references/handoff-phase.md`](references/handoff-phase.md), written to `.crucible/run-<N>/briefs/<id>.md`
 4. Gate, then commit, each group before starting the next: read the diff and confirm it stays inside the group's files; confirm each new test fails without the fix and passes with it; run the project's own checks (tests for the touched files, typecheck, lint — whatever the repo defines) and fix what fails. One group at a time, never in parallel: groups share one working tree, so a second agent's half-applied edit would sit inside the first group's gate
 5. Open a PR — this is the HITL gate; no intermediate approval is requested
 
-PR body: link to `PLAN.md`, finding count by severity, link to `SPEC.md`, list of flow docs updated, and the run's counts — duplicates merged, findings the refuter rejected or downgraded, claims the verifier corrected, domains FAILED — and each refuter verdict you disagreed with.
+PR body: link to `PLAN.md`, finding count by severity, link to `SPEC.md`, list of flow docs updated, and the run's counts — duplicates merged, findings the refuter rejected, downgraded, or left unrefuted, claims the verifier corrected, domains FAILED — and each refuter verdict you disagreed with.
 
 ## NEVER
 
