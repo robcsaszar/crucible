@@ -12,7 +12,8 @@ Thanks for considering a contribution to `crucible`. This repo publishes a singl
 1. Fork and branch from `main`.
 2. Keep the skill's phase structure intact unless the issue you opened specifically proposes changing it.
 3. If your change touches `scripts/validate-findings.cjs` or `assets/findings-schema.json`, update [`SAFETY.md`](SAFETY.md) in the same change.
-4. Make sure the skill still reads as generic guidance: no assumptions specific to one codebase or stack.
+4. If your change touches `agents/refuter.md` or `agents/verifier.md`, make the same change in `skills/crucible/references/refuter-rules.md` or `verifier-rules.md` — the body of each agent is mirrored there. [`AGENTS.md`](AGENTS.md) has the command that checks they match.
+5. Make sure the skill still reads as generic guidance: no assumptions specific to one codebase or stack.
 
 ## Quality bar
 
