@@ -67,6 +67,15 @@ Reject findings that fail any of these before returning them:
 - **Root cause names the specific component** — "the app" or "the code" is not a root cause
 - **Fix approach is concrete** — "improve error handling" is not concrete; "replace `.catch(() => {})` with `.then(async (res) => { if (res.status === 422) ... }).catch(() => {})` is
 
+## Duplicate findings
+
+Domains overlap, so two recon agents can report one defect. After merging into `findings.json` and before Phase 2, compare the findings pairwise, across domains and within one:
+
+- **Candidate pair** — the same `files[0].path` and `files[0].lines[0]`, or the same `quote` (runs of whitespace aside) on any line.
+- **Duplicate** — a candidate pair whose root causes name the same defect: one fix closes both. Two defects on one line, such as a missing auth check and a missing cleanup in the same handler, are two findings; keep both.
+
+From each set of duplicates keep one finding: the highest severity; on a tie, the one with a `quote`; then the one listed first in `findings.json`. The kept finding takes the `files` entries and `test_cases` of the others that it does not already carry. Replace every other finding in the set with `{verdict: "rejected", id, domain, title, reason: "duplicate of <kept id> — <path>:<line>"}`, so the record shows that more than one domain found it. A duplicate is not sent to a refuter, and the PR body counts it under duplicates merged, apart from refuter rejections.
+
 ## Codebase Synthesis (after all domain agents return)
 
 Synthesize `codebase-map.md` from all agent responses before Phase 2. Include:
