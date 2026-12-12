@@ -37,7 +37,7 @@ Copy the `skills/` directory into your project's `.claude/skills/`, and the two 
 | Manually | yes | yes, if you copy `agents/` |
 | `npx skills` | yes | no |
 
-The skill works without the agents: it then spawns a general-purpose agent and gives it the same rules, which ship inside the skill (`references/refuter-rules.md`, `references/verifier-rules.md`). With the agents installed, each runs on the model and tool list its definition pins.
+The skill works without the agents: it then spawns a general-purpose agent that reads the same rules, which ship inside the skill (`references/refuter-rules.md`, `references/verifier-rules.md`), as its first step. With the agents installed, each runs on the model and tool list its definition pins.
 
 ## Skill
 
