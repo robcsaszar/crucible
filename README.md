@@ -54,6 +54,8 @@ Both are read-only and useful outside an audit, wherever a claim or a cited loca
 
 `crucible` ships two small scripts — a findings validator and a claim checker — and two agent definitions. Read [SAFETY.md](SAFETY.md) for what they do.
 
+The rest of my skills and agents are listed at [nhg.design/skills](https://nhg.design/skills).
+
 ## License
 
 [MIT](LICENSE) © Rob Csaszar
